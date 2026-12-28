@@ -7,7 +7,7 @@
 
 # Sufur
 
-**English** | [Türkçe](README.tr.md)
+🌐 **[sufur.app](https://sufur.app)** · **English** | [Türkçe](README.tr.md)
 
 **Make bootable USB drives on your Mac.** Windows, Windows Server, Linux and VMware ESXi, in one small, free and open-source app.
 

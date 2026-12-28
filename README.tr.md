@@ -7,7 +7,7 @@
 
 # Sufur
 
-[English](README.md) | **Türkçe**
+🌐 **[sufur.app](https://sufur.app/tr/)** · [English](README.md) | **Türkçe**
 
 **Mac'inde önyüklenebilir USB bellek hazırla.** Windows, Windows Server, Linux ve VMware ESXi için tek, küçük, ücretsiz ve açık kaynaklı bir uygulama.
 
