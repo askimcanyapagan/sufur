@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Also create a GitHub release for the current version
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: scripts/build-app.sh
+      - name: Test
+        run: swift test --scratch-path .build/test
+      - name: Package
+        run: |
+          scripts/make-dmg.sh
+          # wimlib is GPL and ships inside the app, so its source goes with every release.
+          version="$(cat build/wimlib/VERSION)"
+          sha256="$(sed -n 's/^sha256=//p' scripts/build-wimlib.sh)"
+          cd build
+          curl -fsSL -o "wimlib-$version.tar.gz" "https://wimlib.net/downloads/wimlib-$version.tar.gz"
+          echo "$sha256  wimlib-$version.tar.gz" | shasum -a 256 -c -
+          shasum -a 256 Sufur-*.dmg "wimlib-$version.tar.gz" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sufur
+          path: |
+            build/Sufur-*.dmg
+            build/wimlib-*.tar.gz
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Sufur.app/Contents/Info.plist)"
+          gh release create "v$version" --target "$GITHUB_SHA" \
+            --title "Sufur $version" --notes-file .github/release-notes.md \
+            build/Sufur-*.dmg build/wimlib-*.tar.gz build/SHA256SUMS.txt
