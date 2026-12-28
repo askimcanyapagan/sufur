@@ -30,13 +30,16 @@ jobs:
           cd build
           curl -fsSL -o "wimlib-$version.tar.gz" "https://wimlib.net/downloads/wimlib-$version.tar.gz"
           echo "$sha256  wimlib-$version.tar.gz" | shasum -a 256 -c -
-          shasum -a 256 Sufur-*.dmg "wimlib-$version.tar.gz" > SHA256SUMS.txt
+          # The same file under a fixed name, for the download button on sufur.app.
+          cp Sufur-*.dmg Sufur.dmg
+          shasum -a 256 Sufur-*.dmg Sufur.dmg "wimlib-$version.tar.gz" > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Sufur
           path: |
             build/Sufur-*.dmg
+            build/Sufur.dmg
             build/wimlib-*.tar.gz
             build/SHA256SUMS.txt
           if-no-files-found: error
@@ -48,4 +51,4 @@ jobs:
           version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Sufur.app/Contents/Info.plist)"
           gh release create "v$version" --target "$GITHUB_SHA" \
             --title "Sufur $version" --notes-file .github/release-notes.md \
-            build/Sufur-*.dmg build/wimlib-*.tar.gz build/SHA256SUMS.txt
+            build/Sufur-*.dmg build/Sufur.dmg build/wimlib-*.tar.gz build/SHA256SUMS.txt
