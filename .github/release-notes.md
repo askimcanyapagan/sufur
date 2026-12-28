@@ -5,7 +5,7 @@ The first public release of Sufur: make bootable Windows, Windows Server, Linux 
 ## Good to know
 
 - Windows, Windows Server and ESXi drives boot with UEFI only.
-- Windows 11 was installed on a real computer. Linux, Windows Server and ESXi were booted in virtual machines so far; see the [test table](https://github.com/askimcanyapagan/sufur#tested-with).
+- Tested on real hardware from Dell and HPE with Windows 11, Windows Server, Debian, Ubuntu Server and VMware ESXi; see the [test table](https://github.com/askimcanyapagan/sufur#tested-with).
 
 ## Install
 
@@ -26,7 +26,7 @@ Sufur'un herkese açık ilk sürümü: Mac'inde önyüklenebilir Windows, Window
 ## Bilmekte fayda var
 
 - Windows, Windows Server ve ESXi bellekleri yalnızca UEFI ile açılır.
-- Windows 11 gerçek bir bilgisayara kuruldu. Linux, Windows Server ve ESXi şimdilik sanal bilgisayarda açıldı; [deneme tablosuna](https://github.com/askimcanyapagan/sufur/blob/main/README.tr.md#nelerle-denendi) bakabilirsin.
+- Windows 11, Windows Server, Debian, Ubuntu Server ve VMware ESXi ile Dell ve HPE marka gerçek donanımda denendi; [deneme tablosuna](https://github.com/askimcanyapagan/sufur/blob/main/README.tr.md#nelerle-denendi) bakabilirsin.
 
 ## Kurulum
 

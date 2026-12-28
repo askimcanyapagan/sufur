@@ -29,14 +29,14 @@
 
 ## Nelerle denendi
 
-| İmaj | Otomatik testler | Gerçek ISO, sanal bilgisayarda açılış (QEMU) | Gerçek bilgisayar |
+| İmaj | Otomatik testler | Gerçek ISO, sanal bilgisayarda açılış (QEMU) | Gerçek donanım |
 | --- | --- | --- | --- |
 | Windows 11 26H2 | ✅ | ✅ UEFI | ✅ Dell Vostro 3420 |
-| Debian 13.8 netinst | ✅ | ✅ UEFI ve BIOS | henüz yok |
-| Rocky Linux 10.3 boot | ✅ | ✅ UEFI ve BIOS | henüz yok |
-| Ubuntu Server 26.04.1 | ✅ | ✅ UEFI ve BIOS | henüz yok |
-| Windows Server 2022 | ✅ | ✅ UEFI, sürüm seçme ekranına kadar | henüz yok |
-| VMware ESXi 8.0 U1 (HPE) | ✅ | ✅ UEFI, kurulum programına kadar | henüz yok |
+| Debian 13.8 netinst | ✅ | ✅ UEFI ve BIOS | ✅ Dell Vostro 3420 |
+| Ubuntu Server 26.04.1 | ✅ | ✅ UEFI ve BIOS | ✅ HPE ProLiant ML30 Gen10 |
+| Windows Server 2022 | ✅ | ✅ UEFI, sürüm seçme ekranına kadar | ✅ HPE ProLiant ML30 Gen10 |
+| VMware ESXi 8.0 U3 (HPE) | ✅ | ✅ UEFI, 8.0 U1 kurulum programına kadar | ✅ HPE ProLiant DL380 Gen10 |
+| VMware ESXi 8.0 U3 (Dell) | ✅ | denenmedi | ✅ Dell PowerEdge R740 |
 
 Windows, Windows Server ve ESXi bellekleri yalnızca UEFI ile açılır; eski BIOS (Legacy) desteği henüz yok.
 
