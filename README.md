@@ -29,14 +29,14 @@
 
 ## Tested with
 
-| Image | Automated tests | Real ISO booted in a virtual machine (QEMU) | Real hardware |
+| Image | Automated tests | Real ISO booted in a virtual machine | Real hardware |
 | --- | --- | --- | --- |
 | Windows 11 26H2 | ✅ | ✅ UEFI | ✅ Dell Vostro 3420 |
 | Debian 13.8 netinst | ✅ | ✅ UEFI and BIOS | ✅ Dell Vostro 3420 |
 | Ubuntu Server 26.04.1 | ✅ | ✅ UEFI and BIOS | ✅ HPE ProLiant ML30 Gen10 |
 | Windows Server 2022 | ✅ | ✅ UEFI, up to the edition list | ✅ HPE ProLiant ML30 Gen10 |
-| VMware ESXi 8.0 U3 (HPE) | ✅ | ✅ UEFI, 8.0 U1 up to the installer | ✅ HPE ProLiant DL380 Gen10 |
-| VMware ESXi 8.0 U3 (Dell) | ✅ | not tested | ✅ Dell PowerEdge R740 |
+| VMware ESXi 8.0 U3 (HPE) | ✅ | ✅ UEFI, up to the installer | ✅ HPE ProLiant DL380 Gen10 |
+| VMware ESXi 8.0 U3 (Dell) | ✅ | ✅ UEFI, up to the installer | ✅ Dell PowerEdge R740 |
 
 Windows, Windows Server and ESXi drives boot with UEFI only; legacy BIOS is not supported yet.
 
