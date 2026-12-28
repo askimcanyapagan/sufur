@@ -53,11 +53,19 @@ Sufur'u başka bir bilgisayarda veya başka bir imajla mı denedin? [Nasıl gitt
 
 ## Kurulum
 
+[Homebrew](https://brew.sh) ile:
+
+```bash
+brew install --cask askimcanyapagan/sufur/sufur
+```
+
+Veya elle:
+
 1. [Sürümler sayfasından](https://github.com/askimcanyapagan/sufur/releases) `.dmg` dosyasını indir, aç ve Sufur'u Applications (Uygulamalar) klasörüne sürükle.
 2. Sufur'u aç. macOS uygulamayı doğrulayamadığını söyler, çünkü Sufur ücretli Apple geliştirici sertifikasıyla imzalı değil. Bu mesajı kapat.
 3. Sistem Ayarları > Gizlilik ve Güvenlik bölümünü aç, aşağı in ve Sufur'un yanındaki **Yine de Aç** düğmesine bas. Bu yalnızca bir kez gerekir.
 
-macOS 13 ve sonrasında, Apple silicon ve Intel Mac'lerde çalışır.
+Homebrew ile kurunca da macOS aynı izni isteyebilir. macOS 13 ve sonrasında, Apple silicon ve Intel Mac'lerde çalışır.
 
 ## Derleme
 

@@ -53,11 +53,19 @@ Tried Sufur on another computer or with another image? [Tell us how it went](htt
 
 ## Installing
 
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask askimcanyapagan/sufur/sufur
+```
+
+Or by hand:
+
 1. Download the `.dmg` file from the [Releases page](https://github.com/askimcanyapagan/sufur/releases), open it and drag Sufur to Applications.
 2. Open Sufur. macOS says it cannot verify the app, because Sufur is not signed with a paid Apple developer certificate. Close that message.
 3. Open System Settings > Privacy & Security, scroll down and click **Open Anyway** next to Sufur. This is needed only once.
 
-Works on macOS 13 or later, Apple silicon and Intel.
+macOS may ask for the same permission after a Homebrew install. Works on macOS 13 or later, Apple silicon and Intel.
 
 ## Building
 
