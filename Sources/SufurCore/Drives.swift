@@ -17,6 +17,11 @@ public struct Drive: Identifiable, Hashable, Sendable {
         self.isRemovableMedia = isRemovableMedia
         self.volumes = volumes
     }
+
+    /// The same device, whatever volumes are mounted at the moment.
+    func isSameDevice(as other: Drive) -> Bool {
+        id == other.id && name == other.name && size == other.size && bus == other.bus
+    }
 }
 
 public enum DriveScanner {
@@ -35,6 +40,27 @@ public enum DriveScanner {
             return makeDrive(entry: entry, info: info, startupDisks: startup,
                              includeHardDrives: includeHardDrives)
         }
+    }
+
+    /// Runs `body` again after a pause when it fails, because Spotlight and other apps often hold
+    /// a drive for a moment.
+    static func retrying(_ times: Int = 5, pause: TimeInterval = 2, _ body: () throws -> Void) throws {
+        for _ in 1..<times {
+            try Task.checkCancellation()
+            do { return try body() } catch is CommandError { Thread.sleep(forTimeInterval: pause) }
+        }
+        try body()
+    }
+
+    /// Unmounts every volume of a drive that is about to be erased.
+    static func release(_ disk: String, pause: TimeInterval = 2) throws {
+        do { try retrying(pause: pause) { _ = try Shell.run(diskutil, ["unmountDisk", disk]) } }
+        catch is CommandError { throw WriteError.driveBusy }
+    }
+
+    /// False when macOS keeps the drive in use. What was written is complete either way.
+    static func eject(_ disk: String, pause: TimeInterval = 2) -> Bool {
+        (try? retrying(3, pause: pause) { _ = try Shell.run(diskutil, ["eject", disk]) }) != nil
     }
 
     /// Applies every safety rule. A missing property always counts against the drive.

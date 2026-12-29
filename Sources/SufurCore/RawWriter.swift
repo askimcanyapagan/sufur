@@ -3,16 +3,15 @@ import Foundation
 /// Copies an image byte for byte onto a drive, for Linux and other hybrid images.
 /// Blocking: call off the main thread.
 public enum RawWriter {
+    /// Returns whether the drive could be ejected at the end.
     public static func write(image: URL, to drive: Drive, verify: Bool,
-                             progress: WindowsWriter.Progress) throws {
+                             progress: WindowsWriter.Progress) throws -> Bool {
         try write(image: image, disk: drive.id, diskSize: drive.size, verify: verify, progress: progress) {
             let present = try DriveScanner.scan(includeHardDrives: !drive.isRemovableMedia)
             // Volumes may differ: they were just unmounted.
-            guard present.contains(where: {
-                $0.id == drive.id && $0.name == drive.name && $0.size == drive.size && $0.bus == drive.bus
-            }) else { throw WriteError.driveChanged }
+            guard present.contains(where: drive.isSameDevice) else { throw WriteError.driveChanged }
         }
-        _ = try Shell.run(DriveScanner.diskutil, ["eject", drive.id])
+        return DriveScanner.eject(drive.id)
     }
 
     private static let chunk = 4 << 20
@@ -28,10 +27,11 @@ public enum RawWriter {
         defer { try? input.close() }
         let size = Int64(try input.seekToEnd())
         guard size > 0 else { throw ImageError.empty }
+        try ISO9660(url: image).checkComplete()
         guard size <= diskSize else { throw WriteError.driveTooSmall }
 
         try recheck()
-        _ = try Shell.run(DriveScanner.diskutil, ["unmountDisk", disk])
+        try DriveScanner.release(disk)
         let device = try DeviceAccess.open("/dev/r\(disk)")
         defer { close(device) }
         try recheck()

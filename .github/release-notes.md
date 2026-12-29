@@ -1,7 +1,14 @@
 <details>
 <summary><b>🇹🇷 Türkçe için tıkla</b></summary>
 
-Sufur'un herkese açık ilk sürümü: Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESXi USB belleği hazırla. macOS 13 ve sonrası, Apple silicon ve Intel.
+Sufur ile Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESXi USB belleği hazırla. macOS 13 ve sonrası, Apple silicon ve Intel.
+
+### 1.0.1'deki yenilikler
+
+- **Daha çok Windows imajı.** `install.wim` veya `install.esd` dosyası 4 GB'tan büyük ve "solid" sıkıştırılmış imajlar artık yazılıyor. Sufur bunları USB'yi silmeden önce dönüştürür; Mac'te boş yer ve birkaç dakika gerekir.
+- **Yarım inmiş ISO'lar** artık bellek silinmeden önce fark ediliyor.
+- **Meşgul USB bellekler** hemen hata vermek yerine birkaç kez yeniden deneniyor.
+- Yazma bitmiş ama macOS belleği çıkaramamışsa Sufur artık başarısız demiyor, belleği senin çıkarmanı istiyor.
 
 **Yazma, seçilen USB belleği tamamen siler.**
 
@@ -21,7 +28,14 @@ Sufur'un herkese açık ilk sürümü: Mac'inde önyüklenebilir Windows, Window
 </details>
 
 
-The first public release of Sufur: make bootable Windows, Windows Server, Linux and VMware ESXi USB drives on your Mac. For macOS 13 or later, Apple silicon and Intel.
+Sufur makes bootable Windows, Windows Server, Linux and VMware ESXi USB drives on your Mac. For macOS 13 or later, Apple silicon and Intel.
+
+## What's new in 1.0.1
+
+- **More Windows images.** Images with a "solid" compressed `install.wim` or `install.esd` over 4 GB can now be written. Sufur converts them before erasing the drive, which needs free space on the Mac and a few minutes.
+- **Incomplete ISO downloads** are now caught before the drive is erased.
+- **Busy USB drives** are tried again a few times instead of failing at once.
+- When writing has finished but macOS cannot eject the drive, Sufur no longer reports a failure and asks you to eject it yourself.
 
 **Writing erases the selected USB drive completely.**
 

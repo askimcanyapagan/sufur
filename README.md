@@ -20,7 +20,7 @@
 - **Verifies what it wrote.** Checks the drive after writing, so you find out now and not in front of the server.
 - **Safe drive list.** The startup disk and internal disks are never shown.
 - **Windows 11 options.** Skip the TPM, Secure Boot and RAM checks, or the Microsoft account requirement.
-- **Large Windows images.** Splits an `install.wim` over 4 GB by itself; nothing else to install.
+- **Large Windows images.** Splits an `install.wim` or `install.esd` over 4 GB by itself, converting it first when needed; nothing else to install.
 - **Clear progress.** Write speed, time left, a log, SHA-256 checksums, and a warning when the USB connection is slow.
 - **Feels at home.** English and Turkish, light and dark mode.
 - **Private.** Goes online only to look for a new version, at most once a day, and you can turn that off.

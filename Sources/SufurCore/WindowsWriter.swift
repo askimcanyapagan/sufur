@@ -5,7 +5,10 @@ public enum WriteError: Error, Equatable {
     case fileTooLarge(String)
     case splitterMissing
     case driveTooSmall
+    /// Bytes needed on the Mac to convert a solid image.
+    case notEnoughSpace(Int64)
     case driveChanged
+    case driveBusy
     case hasAnswerFile
     case volumeNotMounted
     case verificationFailed(String)
@@ -13,7 +16,7 @@ public enum WriteError: Error, Equatable {
     case incompleteImage(String)
 }
 
-public enum WritePhase: Sendable { case preparing, erasing, copying, splitting, verifying }
+public enum WritePhase: Sendable { case preparing, converting, erasing, copying, splitting, verifying }
 
 /// Creates a UEFI-bootable FAT32 installer by copying files, for Windows and ESXi. Blocking: call off the main thread.
 public enum WindowsWriter {
@@ -22,24 +25,40 @@ public enum WindowsWriter {
 
     /// Erases `drive` and writes the image to it.
     /// The drive must still look exactly as it did when the user confirmed it.
+    /// Returns whether the drive could be ejected at the end.
     public static func write(image: URL, to drive: Drive, options: WriteOptions,
-                             splitter: URL?, progress: Progress) throws {
+                             splitter: URL?, progress: Progress) throws -> Bool {
         try write(image: image, disk: drive.id, diskSize: drive.size, options: options,
                   splitter: splitter, progress: progress) {
-            let present = try DriveScanner.scan(includeHardDrives: !drive.isRemovableMedia)
-            guard present.contains(drive) else { throw WriteError.driveChanged }
+            func present() throws -> [Drive] { try DriveScanner.scan(includeHardDrives: !drive.isRemovableMedia) }
+            guard try present().contains(drive) else { throw WriteError.driveChanged }
+            // Waiting for a busy drive takes time, so look once more right before erasing.
+            try DriveScanner.release(drive.id)
+            guard try present().contains(where: drive.isSameDevice) else { throw WriteError.driveChanged }
         }
-        _ = try Shell.run(DriveScanner.diskutil, ["eject", drive.id])
+        return DriveScanner.eject(drive.id)
     }
 
     /// `recheck` runs immediately before the disk is erased and throws to prevent it.
     static func write(image: URL, disk: String, diskSize: Int64, options: WriteOptions,
-                      splitter: URL?, progress: Progress, recheck: () throws -> Void) throws {
+                      splitter: URL?, limit: Int64 = ImageInfo.fat32Limit,
+                      progress: Progress, recheck: () throws -> Void) throws {
         progress(.preparing, 0, 0)
+        try ISO9660(url: image).checkComplete()
         try ImageInspector.withMounted(image) { source in
             // Everything that can be refused is refused here, while the disk is untouched.
-            let plan = try Plan(source: source, options: options, splitter: splitter)
+            var plan = try Plan(source: source, options: options, splitter: splitter, limit: limit)
             guard plan.totalSize + 300_000_000 < diskSize else { throw WriteError.driveTooSmall }
+            let scratch = FileManager.default.temporaryDirectory
+                .appendingPathComponent("sufur-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            if let split = plan.split, let splitter, try WIMInfo.isSolid(split.source) {
+                try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+                let converted = scratch.appendingPathComponent("install.wim")
+                plan.split?.size = try convert(split.source, to: converted, splitter: splitter, progress: progress)
+                plan.split?.source = converted
+                guard plan.totalSize + 300_000_000 < diskSize else { throw WriteError.driveTooSmall }
+            }
             try Task.checkCancellation()
             try recheck()
 
@@ -52,9 +71,9 @@ public enum WindowsWriter {
             try copy(plan, from: source, to: target, splitter: splitter, progress: progress)
             // Unmounting writes out everything still in memory and empties the cache, so that
             // verification really reads the drive.
-            _ = try Shell.run(DriveScanner.diskutil, ["unmountDisk", disk])
+            try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["unmountDisk", disk]) }
             guard options.verify else { return }
-            _ = try Shell.run(DriveScanner.diskutil, ["mountDisk", disk])
+            try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["mountDisk", disk]) }
             target = try mountPoint(of: disk)
             try verify(plan, from: source, on: target, splitter: splitter, progress: progress)
         }
@@ -63,13 +82,15 @@ public enum WindowsWriter {
     struct Plan {
         var directories: [String] = []
         var files: [(path: String, size: Int64)] = []
-        var split: (path: String, size: Int64)?
+        /// `path` is the place in the image; `source` is the file to read, which may be a converted copy.
+        var split: (path: String, size: Int64, source: URL)?
         var answerFile: (path: String, text: String)?
 
         var copySize: Int64 { files.reduce(0) { $0 + $1.size } }
         var totalSize: Int64 { copySize + (split?.size ?? 0) }
 
-        init(source: URL, options: WriteOptions, splitter: URL?) throws {
+        init(source: URL, options: WriteOptions, splitter: URL?,
+             limit: Int64 = ImageInfo.fat32Limit) throws {
             let manager = FileManager.default
             guard let walker = manager.enumerator(atPath: source.path) else { throw ImageError.notAnImage }
             while let path = walker.nextObject() as? String {
@@ -78,11 +99,11 @@ public enum WindowsWriter {
                 case .typeDirectory?: directories.append(path)
                 case .typeRegular?:
                     let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-                    if size <= ImageInfo.fat32Limit {
+                    if size <= limit {
                         files.append((path, size))
-                    } else if path.lowercased() == "sources/install.wim" {
+                    } else if split == nil, ["sources/install.wim", "sources/install.esd"].contains(path.lowercased()) {
                         guard splitter != nil else { throw WriteError.splitterMissing }
-                        split = (path, size)
+                        split = (path, size, source.appendingPathComponent(path))
                     } else {
                         throw WriteError.fileTooLarge(path)
                     }
@@ -209,6 +230,24 @@ public enum WindowsWriter {
         throw WriteError.volumeNotMounted
     }
 
+    // MARK: Converting
+
+    /// Rewrites a solid image so that it can be split, and returns the new size. The image grows,
+    /// because the ordinary compression is weaker.
+    static func convert(_ solid: URL, to target: URL, splitter: URL, progress: Progress) throws -> Int64 {
+        let size = Int64(try solid.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        let folder = target.deletingLastPathComponent()
+        let free = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage ?? 0
+        guard free >= size * 2 else { throw WriteError.notEnoughSpace(size * 2) }
+        progress(.converting, 0, size)
+        try Shell.runLong(splitter, ["export", solid.path, "all", target.path, "--compress=LZX"]) {
+            guard let part = lastPercent($0) else { return }
+            progress(.converting, Int64(part * Double(size)), size)
+        }
+        return Int64(try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+    }
+
     // MARK: Copying
 
     private static let chunk = 4 << 20
@@ -236,7 +275,7 @@ public enum WindowsWriter {
         if let split = plan.split, let splitter {
             progress(.splitting, done, plan.totalSize)
             let folder = target.appendingPathComponent(split.path).deletingLastPathComponent()
-            try Shell.runLong(splitter, ["split", source.appendingPathComponent(split.path).path,
+            try Shell.runLong(splitter, ["split", split.source.path,
                                          folder.appendingPathComponent("install.swm").path, "3800"]) { _ in
                 let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
                 let written = names.filter { $0.lowercased().hasSuffix(".swm") }.reduce(Int64(0)) { sum, name in

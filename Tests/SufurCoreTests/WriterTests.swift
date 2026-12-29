@@ -137,8 +137,8 @@ func writesWindowsToVirtualDisk(scheme: WriteOptions.PartitionScheme) throws {
     try add("sources/install.wim", size: 5 << 30)
     #expect(throws: WriteError.splitterMissing) { try plan() }
     #expect(try plan(URL(fileURLWithPath: "/usr/bin/true")).split?.size == 5 << 30)
-    try add("sources/install.esd", size: 5 << 30)
-    #expect(throws: WriteError.fileTooLarge("sources/install.esd")) {
+    try add("sources/other.bin", size: 5 << 30)
+    #expect(throws: WriteError.fileTooLarge("sources/other.bin")) {
         try plan(URL(fileURLWithPath: "/usr/bin/true"))
     }
 }
@@ -164,6 +164,88 @@ let bundledWimlib: URL? = {
         .deletingLastPathComponent().appendingPathComponent("build/wimlib/wimlib-imagex")
     return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
 }()
+
+/// Solid images cannot be split, so they are converted first, before the drive is touched.
+@Test(.enabled(if: bundledWimlib != nil), arguments: ["install.wim", "install.esd"])
+func convertsSolidImageBeforeErasing(name: String) throws {
+    let wimlib = try #require(bundledWimlib)
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sufur-solid-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let content = dir.appendingPathComponent("content"), source = dir.appendingPathComponent("src")
+    try FileManager.default.createDirectory(at: content, withIntermediateDirectories: true)
+    for file in ["setup.exe", "efi/boot/bootx64.efi", "sources/boot.wim"] {
+        let url = source.appendingPathComponent(file)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("test".utf8).write(to: url)
+    }
+    let payload = Data((0..<(2 << 20)).map { _ in UInt8.random(in: 0...255) })
+    try payload.write(to: content.appendingPathComponent("payload"))
+    let solid = source.appendingPathComponent("sources/\(name)"), plain = dir.appendingPathComponent("plain.wim")
+    _ = try Shell.run(wimlib.path, ["capture", content.path, solid.path, "test", "--solid"])
+    _ = try Shell.run(wimlib.path, ["capture", content.path, plain.path, "test", "--compress=LZX"])
+    #expect(try WIMInfo.isSolid(solid))
+    #expect(try !WIMInfo.isSolid(plain))
+    #expect(throws: CommandError.self) {
+        try Shell.run(wimlib.path, ["split", solid.path, dir.appendingPathComponent("x.swm").path, "3800"])
+    }
+    let iso = dir.appendingPathComponent("test.iso")
+    _ = try Shell.run("/usr/bin/hdiutil", ["makehybrid", "-o", iso.path, source.path, "-udf"])
+
+    try withVirtualDisk { disk in
+        var phases: [WritePhase] = [], converted = false
+        try WindowsWriter.write(image: iso, disk: disk, diskSize: 3 << 30, options: WriteOptions(),
+                                splitter: wimlib, limit: 1 << 20,
+                                progress: { phase, _, _ in if phases.last != phase { phases.append(phase) } }) {
+            converted = phases.contains(.converting) && !phases.contains(.erasing)
+        }
+        #expect(converted)
+        #expect(phases == [.preparing, .converting, .erasing, .copying, .splitting, .verifying])
+        let target = try WindowsWriter.mountPoint(of: disk), out = dir.appendingPathComponent("out")
+        _ = try Shell.run(wimlib.path, ["apply", target.appendingPathComponent("sources/install.swm").path, "1", out.path])
+        #expect(try Data(contentsOf: out.appendingPathComponent("payload")) == payload)
+        #expect(!FileManager.default.fileExists(atPath: target.appendingPathComponent("sources/\(name)").path))
+    }
+}
+
+/// A drive that is in use for a moment must not end the job; one that stays in use must.
+@Test func waitsForABusyDrive() throws {
+    let busy = CommandError(command: "diskutil", status: 1, message: "busy")
+    var tries = 0
+    try DriveScanner.retrying(pause: 0) { tries += 1; if tries < 3 { throw busy } }
+    #expect(tries == 3)
+    tries = 0
+    #expect(throws: CommandError.self) { try DriveScanner.retrying(pause: 0) { tries += 1; throw busy } }
+    #expect(tries == 5)
+}
+
+@Test func reportsWhenADriveCannotBeReleased() throws {
+    try withVirtualDisk(gigabytes: 1) { disk in
+        _ = try Shell.run(DriveScanner.diskutil, ["eraseDisk", "FAT32", "BUSY", "MBR", disk])
+        let file = try WindowsWriter.mountPoint(of: disk).appendingPathComponent("open")
+        try Data("x".utf8).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        #expect(throws: WriteError.driveBusy) { try DriveScanner.release(disk, pause: 0) }
+        #expect(!DriveScanner.eject(disk, pause: 0))
+        try handle.close()
+        try DriveScanner.release(disk)
+        #expect(DriveScanner.eject(disk))
+    }
+}
+
+@Test func refusesToConvertWithoutEnoughSpace() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sufur-space-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let huge = dir.appendingPathComponent("install.wim")
+    try Data().write(to: huge)
+    let handle = try FileHandle(forWritingTo: huge)
+    try handle.truncate(atOffset: 1 << 50)   // sparse: takes no real space
+    try handle.close()
+    #expect(throws: WriteError.notEnoughSpace(2 << 50)) {
+        _ = try WindowsWriter.convert(huge, to: dir.appendingPathComponent("out.wim"),
+                                      splitter: URL(fileURLWithPath: "/usr/bin/true")) { _, _, _ in }
+    }
+}
 
 /// Opt-in, slow: SUFUR_TEST_ISO=/path/to/windows.iso swift test --filter writesRealWindowsImage
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SUFUR_TEST_ISO"] != nil))

@@ -116,7 +116,7 @@ final class Model: ObservableObject {
         UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
     }
 
-    enum Outcome: Equatable { case success, cancelled, failure(String) }
+    enum Outcome: Equatable { case success, successStillInUse, cancelled, failure(String) }
     @Published var confirming = false
     @Published var phase: WritePhase?
     @Published var writeProgress = 0.0
@@ -155,7 +155,7 @@ final class Model: ObservableObject {
         let activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled], reason: "Writing a USB drive")
         writing = Task {
-            let work = Task.detached { [weak self] in
+            let work = Task.detached { [weak self] () throws -> Bool in
                 var last: (phase: WritePhase, time: TimeInterval)?
                 let progress: WindowsWriter.Progress = { phase, done, total in
                     let now = ProcessInfo.processInfo.systemUptime
@@ -164,8 +164,8 @@ final class Model: ObservableObject {
                     Task { @MainActor in
                         guard let self, self.phase != nil else { return }
                         if self.phase != phase { self.note("  \(phase)") }
-                        // Reading back runs at its own speed, so it is measured separately.
-                        if phase == .verifying, self.phase != .verifying { self.meter = SpeedMeter() }
+                        // Converting and reading back run at their own speed, so they are measured separately.
+                        if phase != self.phase, phase == .copying || phase == .verifying { self.meter = SpeedMeter() }
                         self.phase = phase
                         self.writeProgress = total > 0 ? min(1, Double(done) / Double(total)) : 0
                         if total > 0 { self.meter.add(bytes: done, at: now) }
@@ -174,9 +174,9 @@ final class Model: ObservableObject {
                     }
                 }
                 if image.method == .raw {
-                    try RawWriter.write(image: url, to: drive, verify: options.verify, progress: progress)
+                    return try RawWriter.write(image: url, to: drive, verify: options.verify, progress: progress)
                 } else {
-                    try WindowsWriter.write(image: url, to: drive, options: options, splitter: splitter,
+                    return try WindowsWriter.write(image: url, to: drive, options: options, splitter: splitter,
                                             progress: progress)
                 }
             }
@@ -185,7 +185,7 @@ final class Model: ObservableObject {
             phase = nil
             writing = nil
             switch result {
-            case .success: outcome = .success
+            case .success(let ejected): outcome = ejected ? .success : .successStillInUse
             case .failure(is CancellationError): outcome = .cancelled
             case .failure(let error): outcome = .failure(Self.message(error))
             }
@@ -196,7 +196,24 @@ final class Model: ObservableObject {
 
     func cancelWriting() { writing?.cancel() }
 
+    private static func imageMessage(_ error: Error) -> String {
+        switch error as? ImageError {
+        case .empty?:
+            return L("Bu dosya boş. İndirme sürüyorsa bitince yeniden seç.",
+                     "This file is empty. If it is still downloading, select it again when done.")
+        case .notAnImage?:
+            return L("Bu dosya geçerli bir ISO imajı değil.", "This file is not a valid ISO image.")
+        case .truncated(let expected, let actual)?:
+            return L("Bu ISO eksik: \(formatSize(expected)) olmalı ama \(formatSize(actual)). İndirme yarım kalmış olabilir, yeniden indir.",
+                     "This ISO is incomplete: it should be \(formatSize(expected)) but is \(formatSize(actual)). The download may have been cut short; download it again.")
+        case nil: return error.localizedDescription
+        }
+    }
+
     private static func message(_ error: Error) -> String {
+        if case .truncated? = error as? ImageError {
+            return imageMessage(error) + " " + L("Bellek silinmedi.", "The drive was not erased.")
+        }
         guard let error = error as? WriteError else { return error.localizedDescription }
         switch error {
         case .notUEFIBootable:
@@ -210,9 +227,15 @@ final class Model: ObservableObject {
                      "install.wim is over 4 GB but wimlib is missing from the app. Download Sufur again. The drive was not erased.")
         case .driveTooSmall:
             return L("USB bellek küçük. Bellek silinmedi.", "The USB drive is too small. It was not erased.")
+        case .notEnoughSpace(let bytes):
+            return L("Bu Windows imajını dönüştürmek için Mac'te \(formatSize(bytes)) boş yer gerekiyor. Bellek silinmedi.",
+                     "Converting this Windows image needs \(formatSize(bytes)) of free space on the Mac. The drive was not erased.")
         case .driveChanged:
             return L("USB bellek değişmiş veya çıkarılmış. Hiçbir şey silinmedi, yeniden seç.",
                      "The USB drive changed or was removed. Nothing was erased; select it again.")
+        case .driveBusy:
+            return L("USB belleği başka bir uygulama kullanıyor. Bellekteki dosyaları kapatıp yeniden dene. Bellek silinmedi.",
+                     "Another app is using the USB drive. Close its files and try again. The drive was not erased.")
         case .hasAnswerFile:
             return L("ISO'da zaten autounattend.xml var, Windows seçeneklerini kapat. Bellek silinmedi.",
                      "The ISO already has an autounattend.xml; turn off the Windows options. The drive was not erased.")
@@ -318,14 +341,7 @@ final class Model: ObservableObject {
                 note("  \(info.kind), \(formatSize(info.size)), BIOS: \(info.bootsBIOS), UEFI: \(info.bootsUEFI), hybrid: \(info.isHybrid)")
                 if let size = info.installImageSize { note("  install image: \(formatSize(size))") }
             case .failure(let error):
-                switch error as? ImageError {
-                case .empty?:
-                    imageError = L("Bu dosya boş. İndirme sürüyorsa bitince yeniden seç.",
-                                   "This file is empty. If it is still downloading, select it again when done.")
-                case .notAnImage?:
-                    imageError = L("Bu dosya geçerli bir ISO imajı değil.", "This file is not a valid ISO image.")
-                case nil: imageError = error.localizedDescription
-                }
+                imageError = Self.imageMessage(error)
                 note(imageError ?? "")
             }
         }

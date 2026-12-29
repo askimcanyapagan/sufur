@@ -83,3 +83,27 @@ func withImage(_ files: [String], _ flags: [String], patch: (inout Data) -> Void
         #expect(FileManager.default.fileExists(atPath: mount.appendingPathComponent("bootmgr").path))
     }
 }
+
+/// An interrupted download must be refused, by the inspection and by both writers.
+@Test(arguments: [["-iso"], ["-iso", "-udf"]])
+func refusesIncompleteImages(flags: [String]) throws {
+    try withImage(["bootmgr", "sources/install.wim", "efi/boot/bootx64.efi"], flags, patch: { data in
+        data.append(Data(count: 2 << 20))
+        let sectors = UInt32(data.count / 2048)
+        for i in 0..<4 { data[16 * 2048 + 80 + i] = UInt8(truncatingIfNeeded: sectors >> (8 * i)) }
+    }) { url in
+        _ = try ImageInspector.inspect(url)
+        let full = try Data(contentsOf: url)
+        try full.dropLast(1 << 20).write(to: url)
+        let error = ImageError.truncated(expected: Int64(full.count), actual: Int64(full.count - (1 << 20)))
+        #expect(throws: error) { try ImageInspector.inspect(url) }
+        #expect(throws: error) {
+            try WindowsWriter.write(image: url, disk: "disk9999", diskSize: 1 << 40, options: WriteOptions(),
+                                    splitter: nil, progress: { _, _, _ in }) { Issue.record("went on") }
+        }
+        #expect(throws: error) {
+            try RawWriter.write(image: url, disk: "disk9999", diskSize: 1 << 40, verify: true,
+                                progress: { _, _, _ in }) { Issue.record("went on") }
+        }
+    }
+}

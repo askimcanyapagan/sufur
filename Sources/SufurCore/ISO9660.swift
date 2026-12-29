@@ -8,6 +8,8 @@ final class ISO9660 {
     let fileSize: UInt64
     private(set) var volumeLabel = ""
     private(set) var hasUDF = false
+    /// The size the image gives for itself; 0 when it gives none.
+    private(set) var declaredSize: UInt64 = 0
     private(set) var bootsBIOS = false
     private(set) var bootsUEFI = false
     private(set) var isHybrid = false
@@ -23,6 +25,14 @@ final class ISO9660 {
     }
 
     deinit { try? handle.close() }
+
+    /// Throws when the end of the image is missing, as after an interrupted download.
+    /// Some tools count up to 150 sectors of padding that they do not write.
+    func checkComplete() throws {
+        guard fileSize + 150 * Self.sector >= declaredSize else {
+            throw ImageError.truncated(expected: Int64(declaredSize), actual: Int64(fileSize))
+        }
+    }
 
     private func read(_ offset: UInt64, _ count: Int) throws -> [UInt8] {
         guard offset < fileSize else { return [] }
@@ -54,6 +64,7 @@ final class ISO9660 {
                 if d[0] == 1, root == nil {
                     volumeLabel = Self.text(d[40..<72])
                     root = Self.entry(d, at: 156)
+                    declaredSize = Self.le32(d, 80) * (UInt64(d[128]) | UInt64(d[129]) << 8)
                 } else if d[0] == 0, Self.text(d[7..<39]).hasPrefix("EL TORITO") {
                     try parseBootCatalog(lba: Self.le32(d, 71))
                 }

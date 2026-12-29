@@ -34,7 +34,7 @@ public struct ImageInfo: Equatable, Sendable {
     }
 }
 
-public enum ImageError: Error { case notAnImage, empty }
+public enum ImageError: Error, Equatable { case notAnImage, empty, truncated(expected: Int64, actual: Int64) }
 
 public enum ImageInspector {
     /// Identifies an image. Never modifies it. Blocking: call off the main thread.
@@ -44,6 +44,7 @@ public enum ImageInspector {
         guard iso.fileSize > 0 else { throw ImageError.empty }
         // Some systems ship a plain disk image instead of an ISO.
         guard iso.isValid || iso.isHybrid else { throw ImageError.notAnImage }
+        try iso.checkComplete()
         var info = ImageInfo(kind: .other, label: iso.volumeLabel, size: Int64(iso.fileSize),
                              bootsBIOS: iso.bootsBIOS, bootsUEFI: iso.bootsUEFI,
                              isHybrid: iso.isHybrid, installImageSize: nil)

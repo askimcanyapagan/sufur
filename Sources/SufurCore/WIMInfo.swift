@@ -4,6 +4,14 @@ import Foundation
 enum WIMInfo {
     struct Contents { var names: [String]; var isServer: Bool }
 
+    /// Solid images ("ESD" compression) cannot be split. They carry their own format version, 0xE00.
+    static func isSolid(_ url: URL) throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let header = try handle.read(upToCount: 16) ?? Data()
+        return header == Data("MSWIM\0\0\0".utf8) + header.dropFirst(8).prefix(4) + Data([0x00, 0x0E, 0, 0])
+    }
+
     static func read(_ url: URL) -> Contents? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }

@@ -20,7 +20,7 @@
 - **Yazdığını doğrular.** Belleği yazdıktan sonra denetler; sorunu sunucunun başında değil, şimdi öğrenirsin.
 - **Güvenli aygıt listesi.** Başlangıç diski ve dahili diskler hiç gösterilmez.
 - **Windows 11 seçenekleri.** TPM, Secure Boot ve RAM kontrollerini veya Microsoft hesabı zorunluluğunu atlayabilirsin.
-- **Büyük Windows imajları.** 4 GB'tan büyük `install.wim` dosyasını kendisi böler; ayrıca bir şey kurman gerekmez.
+- **Büyük Windows imajları.** 4 GB'tan büyük `install.wim` veya `install.esd` dosyasını kendisi böler, gerekirse önce dönüştürür; ayrıca bir şey kurman gerekmez.
 - **Açık ilerleme bilgisi.** Yazma hızı, kalan süre, günlük, SHA-256 özeti ve yavaş USB bağlantısı uyarısı.
 - **Sana uyar.** Türkçe ve İngilizce, açık ve koyu tema.
 - **Gizliliğe saygılı.** Yalnızca yeni sürüme bakmak için, günde en fazla bir kez internete bağlanır. Bunu kapatabilirsin.

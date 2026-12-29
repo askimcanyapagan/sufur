@@ -330,7 +330,7 @@ struct ContentView: View {
     private var statusColor: Color {
         if model.phase != nil { return .primary }
         switch model.outcome {
-        case .success?: return .green
+        case .success?, .successStillInUse?: return .green
         case .cancelled?: return .orange
         case .failure?: return .red
         case nil: return model.canStart ? Brand.symbol : .secondary
@@ -340,7 +340,7 @@ struct ContentView: View {
     private var statusSymbol: String? {
         if model.phase != nil { return nil }
         switch model.outcome {
-        case .success?: return "checkmark.circle.fill"
+        case .success?, .successStillInUse?: return "checkmark.circle.fill"
         case .cancelled?: return "exclamationmark.circle.fill"
         case .failure?: return "xmark.octagon.fill"
         case nil: return model.canStart ? "checkmark.circle" : nil
@@ -371,6 +371,7 @@ struct ContentView: View {
             let percent = " %\(Int(model.writeProgress * 100))"
             switch phase {
             case .preparing: return L("Hazırlanıyor…", "Preparing…")
+            case .converting: return L("Windows imajı dönüştürülüyor", "Converting the Windows image") + percent
             case .erasing: return L("Biçimlendiriliyor…", "Formatting…")
             case .copying: return L("Dosyalar kopyalanıyor", "Copying files") + percent
             case .splitting: return L("install.wim bölünüyor", "Splitting install.wim") + percent
@@ -379,6 +380,8 @@ struct ContentView: View {
         }
         switch model.outcome {
         case .success?: return L("TAMAMLANDI, belleği çıkarabilirsin", "DONE, you can remove the drive")
+        case .successStillInUse?: return L("TAMAMLANDI, çıkarmadan önce Finder'dan çıkart",
+                                           "DONE, eject it in Finder before unplugging")
         case .cancelled?: return L("İptal edildi, bellek kullanılabilir durumda olmayabilir",
                                    "Cancelled, the drive may not be usable")
         case .failure?: return L("BAŞARISIZ", "FAILED")
