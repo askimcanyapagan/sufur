@@ -11,6 +11,11 @@ public enum WriteError: Error, Equatable {
     case driveBusy
     case hasAnswerFile
     case volumeNotMounted
+    /// The EFI partition that macOS adds to a GPT drive could not be removed.
+    case extraPartition
+    case notBIOSBootable
+    /// The drive was already erased when its legacy boot code could not be written.
+    case legacyBootFailed
     case verificationFailed(String)
     case accessDenied
     case incompleteImage(String)
@@ -20,11 +25,6 @@ public enum WritePhase: Sendable { case preparing, converting, erasing, copying,
 
 /// Creates a UEFI-bootable FAT32 installer by copying files, for Windows and ESXi. Blocking: call off the main thread.
 public enum WindowsWriter {
-    /// Always MBR. With GPT, macOS adds a hidden EFI partition to the drive, and Windows Setup may put
-    /// the boot files of the new system there: that Windows then starts only while the USB drive is
-    /// plugged in (seen on a real 26H2 installation). ESXi guides use MBR too.
-    static let partitionScheme = "MBR"
-
     /// Phase, bytes done, bytes in total. Copying and splitting share one count.
     public typealias Progress = (WritePhase, Int64, Int64) -> Void
 
@@ -34,7 +34,11 @@ public enum WindowsWriter {
     public static func write(image: URL, to drive: Drive, options: WriteOptions,
                              splitter: URL?, progress: Progress) throws -> Bool {
         try write(image: image, disk: drive.id, diskSize: drive.size, options: options,
-                  splitter: splitter, progress: progress) {
+                  splitter: splitter, progress: progress, sameDrive: {
+            // Volumes differ now: the drive was just erased.
+            let present = try DriveScanner.scan(includeHardDrives: !drive.isRemovableMedia)
+            guard present.contains(where: drive.isSameDevice) else { throw WriteError.legacyBootFailed }
+        }) {
             func present() throws -> [Drive] { try DriveScanner.scan(includeHardDrives: !drive.isRemovableMedia) }
             guard try present().contains(drive) else { throw WriteError.driveChanged }
             // Waiting for a busy drive takes time, so look once more right before erasing.
@@ -47,7 +51,8 @@ public enum WindowsWriter {
     /// `recheck` runs immediately before the disk is erased and throws to prevent it.
     static func write(image: URL, disk: String, diskSize: Int64, options: WriteOptions,
                       splitter: URL?, limit: Int64 = ImageInfo.fat32Limit,
-                      progress: Progress, recheck: () throws -> Void) throws {
+                      progress: Progress, sameDrive: () throws -> Void = {},
+                      recheck: () throws -> Void) throws {
         progress(.preparing, 0, 0)
         try ISO9660(url: image).checkComplete()
         try ImageInspector.withMounted(image) { source in
@@ -71,7 +76,14 @@ public enum WindowsWriter {
             let label = WriteOptions.fatLabel(options.volumeLabel).trimmingCharacters(in: .whitespaces)
             _ = try Shell.run(DriveScanner.diskutil,
                               ["eraseDisk", "FAT32", label.isEmpty ? "WINDOWS" : label,
-                               partitionScheme, disk])
+                               options.scheme.rawValue, disk])
+            try removeEFIPartition(from: disk)
+            if options.legacyBoot {
+                // Before copying, so that the password is asked for at the start and not minutes later.
+                try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["unmountDisk", disk]) }
+                do { try LegacyBoot.install(on: disk, recheck: sameDrive) } catch { throw WriteError.legacyBootFailed }
+                try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["mountDisk", disk]) }
+            }
             var target = try mountPoint(of: disk)
             try copy(plan, from: source, to: target, splitter: splitter, progress: progress)
             // Unmounting writes out everything still in memory and empties the cache, so that
@@ -124,6 +136,9 @@ public enum WindowsWriter {
             }
             let arm = names.contains("efi/boot/bootaa64.efi")
             guard arm || names.contains("efi/boot/bootx64.efi") else { throw WriteError.notUEFIBootable }
+            if options.legacyBoot {
+                guard names.isSuperset(of: ["bootmgr", "boot/bcd"]) else { throw WriteError.notBIOSBootable }
+            }
             if let text = WindowsWriter.answerFile(options: options, architecture: arm ? "arm64" : "amd64") {
                 let existing = [WindowsWriter.rootAnswerFile, WindowsWriter.pantherAnswerFile]
                 guard !existing.contains(where: { names.contains($0.lowercased()) }) else {
@@ -221,12 +236,29 @@ public enum WindowsWriter {
             """
     }
 
+    private static func partitions(of disk: String) throws -> [[String: Any]] {
+        let list = try Shell.plist(DriveScanner.diskutil, ["list", "-plist", disk])
+        let entries = list["AllDisksAndPartitions"] as? [[String: Any]] ?? []
+        return entries.flatMap { $0["Partitions"] as? [[String: Any]] ?? [] }
+    }
+
+    /// With GPT, macOS adds a hidden EFI partition to the drive. Windows Setup may put the boot files of
+    /// the new system there, and that Windows then starts only while the USB drive is plugged in (seen on
+    /// a real 26H2 installation). So it has to go, and a drive that still has it is never finished.
+    private static func removeEFIPartition(from disk: String) throws {
+        for partition in try partitions(of: disk) where partition["Content"] as? String == "EFI" {
+            guard let id = partition["DeviceIdentifier"] as? String else { throw WriteError.extraPartition }
+            do {
+                try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["eraseVolume", "free", "none", id]) }
+            } catch is CommandError { throw WriteError.extraPartition }
+        }
+        guard try partitions(of: disk).count == 1 else { throw WriteError.extraPartition }
+        try DriveScanner.retrying { _ = try Shell.run(DriveScanner.diskutil, ["mountDisk", disk]) }
+    }
+
     static func mountPoint(of disk: String) throws -> URL {
         for _ in 0..<20 {
-            let list = try Shell.plist(DriveScanner.diskutil, ["list", "-plist", disk])
-            let entries = list["AllDisksAndPartitions"] as? [[String: Any]] ?? []
-            let partitions = entries.flatMap { $0["Partitions"] as? [[String: Any]] ?? [] }
-            if let path = partitions.filter({ $0["Content"] as? String != "EFI" })
+            if let path = try partitions(of: disk).filter({ $0["Content"] as? String != "EFI" })
                 .compactMap({ $0["MountPoint"] as? String }).first {
                 return URL(fileURLWithPath: path)
             }

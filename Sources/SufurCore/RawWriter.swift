@@ -94,7 +94,7 @@ public enum RawWriter {
         return data
     }
 
-    private static func put(_ data: Data, _ device: Int32, at offset: Int64) throws {
+    static func put(_ data: Data, _ device: Int32, at offset: Int64) throws {
         try data.withUnsafeBytes { bytes in
             var done = 0
             while done < bytes.count {
@@ -106,7 +106,7 @@ public enum RawWriter {
         }
     }
 
-    private static func get(_ count: Int, _ device: Int32, at offset: Int64) throws -> Data {
+    static func get(_ count: Int, _ device: Int32, at offset: Int64) throws -> Data {
         var data = Data(count: count)
         try data.withUnsafeMutableBytes { bytes in
             var done = 0

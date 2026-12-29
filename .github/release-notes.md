@@ -3,22 +3,27 @@
 
 Sufur ile Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESXi USB belleği hazırla. macOS 13 ve sonrası, Apple silicon ve Intel.
 
-### 1.0.2'de düzelen önemli hata
+### 1.1.0'daki yenilikler
 
-**1.0.0 veya 1.0.1 ile Windows ya da Windows Server belleği hazırladıysan lütfen oku.** Bölüm düzeni GPT iken (varsayılan buydu) macOS belleğe gizli bir EFI bölümü ekliyor. Windows kurulumu yeni sistemin açılış dosyalarını bu bölüme yazabiliyordu. O zaman Windows yalnızca USB takılıyken açılıyor, bellek çıkarılınca bilgisayar "No bootable device" benzeri bir hata veriyor.
+- **GPT geri döndü, bu kez güvenli.** Windows belleklerinde MBR ve GPT arasında seçim yapabilirsin. Sufur, macOS'un GPT belleklere eklediği gizli EFI bölümünü artık siliyor.
+- **Legacy BIOS.** Windows ve Windows Server bellekleri istersen UEFI'si olmayan bilgisayarlarda da açılır. "Hedef sistem"den **Legacy BIOS veya UEFI**'yi seç. Bu seçenek MBR kullanır ve Mac parolanı ister.
+- Emin değilsen hazır gelen ayarları değiştirme: MBR ve UEFI.
 
-- **Hazırladığın kurulum belleği:** kullanmadan önce 1.0.2 ile yeniden yaz.
-- **Kurduğun Windows USB olmadan açılıyorsa:** bir şey yapman gerekmez.
-- **Yalnızca USB takılıyken açılıyorsa:** belleği silme, açılış dosyaları onun içinde. Verilerini yedekle ve Windows'u 1.0.2 ile hazırlanmış bir bellekten yeniden kur.
-- Linux ve ESXi bellekleri ile MBR seçilerek hazırlanan bellekler etkilenmez.
+Denenenler: MBR ve GPT belleklerle Dell Vostro 3420'ye Windows 11 kuruldu, Windows bellek çıkarıldıktan sonra açıldı. **Legacy BIOS açılışı yalnızca sanal bilgisayarda, kurulum ekranına kadar denendi**; gerçek bir bilgisayarda denersen [nasıl gittiğini yaz](https://github.com/askimcanyapagan/sufur/issues).
 
-Sufur artık Windows belleklerini her zaman MBR ve tek bölümle hazırlıyor, bölüm düzeni seçeneği kalktı. Yeni düzenle Dell Vostro 3420'ye Windows 11 kuruldu ve Windows bellek çıkarıldıktan sonra açıldı. Başka bilgisayarlarda henüz denenmedi; bellekten açılmayan bir bilgisayar görürsen [bize yaz](https://github.com/askimcanyapagan/sufur/issues).
+### 1.0.0 veya 1.0.1 ile Windows belleği hazırladıysan
+
+Bu sürümlerde GPT bellekle kurulan Windows'un açılış dosyaları bellekteki gizli EFI bölümüne yazılabiliyordu. O Windows yalnızca USB takılıyken açılır.
+
+- **Hazırladığın kurulum belleğini** kullanmadan önce yeniden yaz.
+- **Kurduğun Windows USB olmadan açılıyorsa** bir şey yapman gerekmez.
+- **Yalnızca USB takılıyken açılıyorsa** belleği silme. Verilerini yedekle ve Windows'u yeni hazırlanmış bir bellekten yeniden kur.
 
 **Yazma, seçilen USB belleği tamamen siler.**
 
 ### Bilmekte fayda var
 
-- Windows, Windows Server ve ESXi bellekleri yalnızca UEFI ile açılır.
+- ESXi bellekleri yalnızca UEFI ile açılır. Windows ve Windows Server'da Legacy BIOS seçilebilir.
 - Windows 11, Windows Server, Debian, Ubuntu Server ve VMware ESXi ile Dell ve HPE marka gerçek donanımda denendi; [deneme tablosuna](https://github.com/askimcanyapagan/sufur/blob/main/README.tr.md#nelerle-denendi) bakabilirsin.
 
 ### Kurulum
@@ -34,22 +39,27 @@ Sufur artık Windows belleklerini her zaman MBR ve tek bölümle hazırlıyor, b
 
 Sufur makes bootable Windows, Windows Server, Linux and VMware ESXi USB drives on your Mac. For macOS 13 or later, Apple silicon and Intel.
 
-## Important fix in 1.0.2
+## What's new in 1.1.0
 
-**Please read this if you made a Windows or Windows Server drive with 1.0.0 or 1.0.1.** With the GPT partition scheme, which was the default, macOS adds a hidden EFI partition to the drive. Windows Setup could put the boot files of the new system there. Windows then starts only while the USB drive is plugged in, and without it the computer reports something like "No bootable device".
+- **GPT is back, safely this time.** Choose between MBR and GPT for Windows drives. Sufur now removes the hidden EFI partition that macOS adds to GPT drives.
+- **Legacy BIOS.** Windows and Windows Server drives can also start on computers without UEFI. Set "Target system" to **Legacy BIOS or UEFI**. This uses MBR and asks for your Mac password.
+- If unsure, keep the defaults: MBR and UEFI.
 
-- **An installation drive you made:** write it again with 1.0.2 before using it.
+What was tested: Windows 11 was installed on a Dell Vostro 3420 from an MBR and from a GPT drive, and started after the drive was removed. **Legacy BIOS boot was tested only in a virtual machine, up to the setup screen**; if you try it on a real computer, [tell us how it went](https://github.com/askimcanyapagan/sufur/issues).
+
+## If you made a Windows drive with 1.0.0 or 1.0.1
+
+With a GPT drive made by these versions, Windows Setup could put the boot files of the new system on a hidden EFI partition of the USB drive. That Windows starts only while the drive is plugged in.
+
+- **An installation drive you made:** write it again before using it.
 - **Windows you installed starts without the USB drive:** nothing to do.
-- **It starts only with the USB drive plugged in:** do not erase the drive, because it holds the boot files. Back up your data and reinstall Windows from a drive made with 1.0.2.
-- Linux and ESXi drives, and drives made with MBR selected, are not affected.
-
-Sufur now always makes Windows drives with MBR and a single partition, and the partition scheme choice is gone. With the new layout, Windows 11 was installed on a Dell Vostro 3420 and started after the drive was removed. It has not been tried on other computers yet; if one does not start from the drive, [tell us](https://github.com/askimcanyapagan/sufur/issues).
+- **It starts only with the USB drive plugged in:** do not erase the drive. Back up your data and reinstall Windows from a newly made drive.
 
 **Writing erases the selected USB drive completely.**
 
 ## Good to know
 
-- Windows, Windows Server and ESXi drives boot with UEFI only.
+- ESXi drives boot with UEFI only. For Windows and Windows Server, legacy BIOS is an option.
 - Tested on real hardware from Dell and HPE with Windows 11, Windows Server, Debian, Ubuntu Server and VMware ESXi; see the [test table](https://github.com/askimcanyapagan/sufur#tested-with).
 
 ## Install

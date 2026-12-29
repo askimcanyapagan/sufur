@@ -241,6 +241,15 @@ final class Model: ObservableObject {
                      "The ISO already has an autounattend.xml; turn off the Windows options. The drive was not erased.")
         case .volumeNotMounted:
             return L("Bellek silindi ama yeni birim açılamadı.", "The drive was erased but the new volume did not mount.")
+        case .extraPartition:
+            return L("Bellek silindi ama macOS'un eklediği EFI bölümü kaldırılamadı. MBR seçip yeniden dene.",
+                     "The drive was erased, but the EFI partition added by macOS could not be removed. Select MBR and try again.")
+        case .notBIOSBootable:
+            return L("Bu Windows imajı Legacy BIOS ile açılmıyor. Hedef sistemi UEFI yap. Bellek silinmedi.",
+                     "This Windows image cannot boot with a legacy BIOS. Set the target system to UEFI. The drive was not erased.")
+        case .legacyBootFailed:
+            return L("Bellek silindi ama Legacy açılış kodu yazılamadı. Yeniden dene ve sorulduğunda Mac parolanı gir.",
+                     "The drive was erased, but the legacy boot code could not be written. Try again and enter your Mac password when asked.")
         case .accessDenied:
             return L("macOS belleğe yazma izni vermedi. Bellek silinmedi.",
                      "macOS did not give permission to write to the drive. It was not erased.")
@@ -336,6 +345,9 @@ final class Model: ObservableObject {
             case .success(let info):
                 image = info
                 options.volumeLabel = WriteOptions.fatLabel(info.label)
+                // Every published guide for ESXi uses MBR, so only Windows offers the choice.
+                if info.kind != .windows { options.scheme = .mbr }
+                if info.kind != .windows || !info.bootsBIOS { options.legacyBoot = false }
                 note("  \(info.kind), \(formatSize(info.size)), BIOS: \(info.bootsBIOS), UEFI: \(info.bootsUEFI), hybrid: \(info.isHybrid)")
                 if let size = info.installImageSize { note("  install image: \(formatSize(size))") }
             case .failure(let error):

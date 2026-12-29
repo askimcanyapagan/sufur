@@ -19,6 +19,7 @@
 - **Doğru yöntemi kendisi seçer.** Windows, Windows Server, Linux ve ESXi imajlarını, hazır disk imajlarını (`.img`) tanır.
 - **Yazdığını doğrular.** Belleği yazdıktan sonra denetler; sorunu sunucunun başında değil, şimdi öğrenirsin.
 - **Güvenli aygıt listesi.** Başlangıç diski ve dahili diskler hiç gösterilmez.
+- **MBR veya GPT, UEFI veya Legacy BIOS.** Windows bellekleri için hazır ayarlar, bilgisayar başka bir şey isterse seçme imkânı.
 - **Windows 11 seçenekleri.** TPM, Secure Boot ve RAM kontrollerini veya Microsoft hesabı zorunluluğunu atlayabilirsin.
 - **Büyük Windows imajları.** 4 GB'tan büyük `install.wim` veya `install.esd` dosyasını kendisi böler, gerekirse önce dönüştürür; ayrıca bir şey kurman gerekmez.
 - **Açık ilerleme bilgisi.** Yazma hızı, kalan süre, günlük, SHA-256 özeti ve yavaş USB bağlantısı uyarısı.
@@ -31,20 +32,21 @@
 
 | İmaj | Otomatik testler | Gerçek ISO, sanal bilgisayarda açılış | Gerçek donanım |
 | --- | --- | --- | --- |
-| Windows 11 26H2 | ✅ | ✅ UEFI | ✅ Dell Vostro 3420 |
+| Windows 11 26H2 | ✅ | ✅ UEFI ve BIOS | ✅ Dell Vostro 3420 |
 | Debian 13.8 netinst | ✅ | ✅ UEFI ve BIOS | ✅ Dell Vostro 3420 |
 | Ubuntu Server 26.04.1 | ✅ | ✅ UEFI ve BIOS | ✅ HPE ProLiant ML30 Gen10 |
-| Windows Server 2022 | ✅ | ✅ UEFI, sürüm seçme ekranına kadar | ✅ HPE ProLiant ML30 Gen10 |
+| Windows Server 2022 | ✅ | ✅ UEFI, sürüm seçme ekranına kadar; BIOS, ilk kurulum ekranına kadar | ✅ HPE ProLiant ML30 Gen10 |
 | VMware ESXi 8.0 U3 (HPE) | ✅ | ✅ UEFI, kurulum programına kadar | ✅ HPE ProLiant DL380 Gen10 |
 | VMware ESXi 8.0 U3 (Dell) | ✅ | ✅ UEFI, kurulum programına kadar | ✅ Dell PowerEdge R740 |
 
-Windows, Windows Server ve ESXi bellekleri yalnızca UEFI ile açılır; eski BIOS (Legacy) desteği henüz yok.
+ESXi bellekleri yalnızca UEFI ile açılır. Windows ve Windows Server bellekleri UEFI ile, istersen eski BIOS (Legacy) ile de açılır; Legacy henüz gerçek bir bilgisayarda denenmedi.
 
 <details>
 <summary>Deneme ayrıntıları</summary>
 
-- Dell Vostro 3420: Sufur 1.0.2 ile hazırlanan bellekten Windows 11 kuruldu ve USB olmadan açılıyor. Intel VMD açıktı, bu yüzden kurulumda Intel RST sürücüsünü yüklemek gerekti.
-- Windows Server denemesi GPT kullanan önceki bir sürümle yapıldı; Windows bellekleri artık MBR kullanıyor.
+- Dell Vostro 3420: MBR ve GPT belleklerden Windows 11 kuruldu ve USB olmadan açılıyor. Intel VMD açıktı, bu yüzden kurulumda Intel RST sürücüsünü yüklemek gerekti.
+- Legacy BIOS: bellekler sanal bilgisayarda Windows kurulumunu başlattı; bu yolla baştan sona kurulum yapılmadı.
+- Gerçek donanımdaki Windows Server denemesi önceki bir sürümle yapıldı.
 - TPM / Secure Boot seçeneği: ikisi de olmayan sanal bilgisayarda Windows 11 26H2 kurulumu seçenek kapalıyken durdu, açıkken lisans ekranına geçti. RAM kontrolü ayrıca denenmedi.
 - Microsoft hesabı seçeneği: Windows 11 Home 26H2 internetsiz bir sanal bilgisayara baştan sona kuruldu, yerel hesapla masaüstü açıldı.
 

@@ -3,10 +3,20 @@ import Foundation
 
 /// The user's choices for a FAT32 (Windows) drive.
 public struct WriteOptions: Equatable, Sendable {
+    /// The layout of the USB drive only; it does not decide how Windows Setup partitions the computer's disk.
+    public enum PartitionScheme: String, CaseIterable, Sendable { case mbr = "MBR", gpt = "GPT" }
+
     /// Skip Windows 11's TPM, Secure Boot and RAM checks.
     public var bypassRequirements = false
     /// Let the user create a local account in Windows Setup instead of requiring a Microsoft account.
     public var skipMicrosoftAccount = false
+    public var scheme = PartitionScheme.mbr {
+        didSet { if scheme == .gpt { legacyBoot = false } }
+    }
+    /// Also start on computers with a legacy BIOS. Needs MBR and asks for the Mac password.
+    public var legacyBoot = false {
+        didSet { if legacyBoot { scheme = .mbr } }
+    }
     public var volumeLabel = ""
     /// Read everything back and compare after writing.
     public var verify = true

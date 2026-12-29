@@ -226,9 +226,30 @@ struct ContentView: View {
         }
         HStack(alignment: .top, spacing: 16) {
             field(L("Bölüm düzeni", "Partition scheme")) {
-                box(usesFAT32 ? "MBR" : fromImage)
+                if usesFAT32, model.image?.kind == .windows {
+                    Picker(L("Bölüm düzeni", "Partition scheme"), selection: $model.options.scheme) {
+                        ForEach(WriteOptions.PartitionScheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .labelsHidden()
+                } else { box(usesFAT32 ? "MBR" : fromImage) }
             }
-            field(L("Hedef sistem", "Target system")) { box(target) }
+            field(L("Hedef sistem", "Target system")) {
+                if usesFAT32, model.image?.kind == .windows, model.image?.bootsBIOS == true {
+                    Picker(L("Hedef sistem", "Target system"), selection: $model.options.legacyBoot) {
+                        Text("UEFI").tag(false)
+                        Text(L("Legacy BIOS veya UEFI", "Legacy BIOS or UEFI")).tag(true)
+                    }
+                    .labelsHidden()
+                    .help(L("Legacy BIOS, MBR gerektirir ve Mac parolanı ister.",
+                            "Legacy BIOS needs MBR and asks for your Mac password."))
+                } else { box(target) }
+            }
+        }
+        if usesFAT32, model.image?.kind == .windows {
+            Text(L("Bu yalnızca USB belleğin düzenidir, Windows'un kurulacağı diski etkilemez. Emin değilsen MBR'de bırak.",
+                   "This is the layout of the USB drive only, not of the disk Windows is installed on. If unsure, keep MBR."))
+                .font(.caption).foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         disclosure(L("Gelişmiş sürücü özellikleri", "Advanced drive properties"), $model.showAdvancedDrive)
         if model.showAdvancedDrive {
