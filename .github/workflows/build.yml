@@ -7,18 +7,13 @@ on:
         description: Also create a GitHub release for the current version
         type: boolean
         default: false
-      runner:
-        description: Machine to build on (the Intel one helps when Apple silicon machines are busy)
-        type: choice
-        options: [macos-latest, macos-26-intel]
-        default: macos-latest
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
