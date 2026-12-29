@@ -33,7 +33,6 @@ func writesBootableDisk() throws {
         options.volumeLabel = info.label
         options.bypassRequirements = environment["SUFUR_BOOT_BYPASS"] != nil
         options.skipMicrosoftAccount = environment["SUFUR_BOOT_ACCOUNT"] != nil
-        if info.kind == .esxi { options.scheme = .mbr }
         try WindowsWriter.write(image: iso, disk: disk, diskSize: size, options: options,
                                 splitter: bundledWimlib, progress: { _, _, _ in }) {}
     }

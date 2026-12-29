@@ -43,7 +43,8 @@ Windows, Windows Server and ESXi drives boot with UEFI only; legacy BIOS is not 
 <details>
 <summary>Test details</summary>
 
-- The Dell Vostro 3420 booted from the drive and Windows was installed on it, with Intel VMD turned off.
+- Dell Vostro 3420: Windows 11 was installed from a drive made with Sufur 1.0.2 and starts without the USB drive. Intel VMD was on, so the Intel RST driver had to be loaded in Windows Setup.
+- The Windows Server test was done with an earlier version, which used GPT; Windows drives now use MBR.
 - TPM / Secure Boot option: on a virtual machine without either, Windows 11 26H2 Setup stopped with the option off and went on to the licence screen with it on. The RAM check was not tested separately.
 - Microsoft account option: Windows 11 Home 26H2 was installed from start to finish on a virtual machine without internet and reached the desktop with a local account.
 

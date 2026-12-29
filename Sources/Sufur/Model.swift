@@ -336,8 +336,6 @@ final class Model: ObservableObject {
             case .success(let info):
                 image = info
                 options.volumeLabel = WriteOptions.fatLabel(info.label)
-                // Every published guide for ESXi uses MBR.
-                if info.kind == .esxi { options.scheme = .mbr }
                 note("  \(info.kind), \(formatSize(info.size)), BIOS: \(info.bootsBIOS), UEFI: \(info.bootsUEFI), hybrid: \(info.isHybrid)")
                 if let size = info.installImageSize { note("  install image: \(formatSize(size))") }
             case .failure(let error):

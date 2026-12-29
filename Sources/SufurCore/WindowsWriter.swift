@@ -20,6 +20,11 @@ public enum WritePhase: Sendable { case preparing, converting, erasing, copying,
 
 /// Creates a UEFI-bootable FAT32 installer by copying files, for Windows and ESXi. Blocking: call off the main thread.
 public enum WindowsWriter {
+    /// Always MBR. With GPT, macOS adds a hidden EFI partition to the drive, and Windows Setup may put
+    /// the boot files of the new system there: that Windows then starts only while the USB drive is
+    /// plugged in (seen on a real 26H2 installation). ESXi guides use MBR too.
+    static let partitionScheme = "MBR"
+
     /// Phase, bytes done, bytes in total. Copying and splitting share one count.
     public typealias Progress = (WritePhase, Int64, Int64) -> Void
 
@@ -66,7 +71,7 @@ public enum WindowsWriter {
             let label = WriteOptions.fatLabel(options.volumeLabel).trimmingCharacters(in: .whitespaces)
             _ = try Shell.run(DriveScanner.diskutil,
                               ["eraseDisk", "FAT32", label.isEmpty ? "WINDOWS" : label,
-                               options.scheme.rawValue, disk])
+                               partitionScheme, disk])
             var target = try mountPoint(of: disk)
             try copy(plan, from: source, to: target, splitter: splitter, progress: progress)
             // Unmounting writes out everything still in memory and empties the cache, so that

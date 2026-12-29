@@ -22,12 +22,10 @@ func withVirtualDisk(gigabytes: Int64 = 3, _ body: (String) throws -> Void) thro
     try body(disk)
 }
 
-@Test(arguments: WriteOptions.PartitionScheme.allCases)
-func writesWindowsToVirtualDisk(scheme: WriteOptions.PartitionScheme) throws {
+@Test func writesWindowsToVirtualDisk() throws {
     try withImage(windowsFiles, ["-udf", "-udf-volume-name", "WIN"]) { iso in
         try withVirtualDisk { disk in
             var options = WriteOptions()
-            options.scheme = scheme
             options.volumeLabel = "SUFURTEST"
             options.bypassRequirements = true
             options.skipMicrosoftAccount = true
@@ -48,8 +46,10 @@ func writesWindowsToVirtualDisk(scheme: WriteOptions.PartitionScheme) throws {
             #expect((volume["FilesystemName"] as? String)?.contains("FAT32") == true)
             let list = try Shell.plist(DriveScanner.diskutil, ["list", "-plist", disk])
             let entry = (list["AllDisksAndPartitions"] as? [[String: Any]])?.first
-            #expect(entry?["Content"] as? String
-                    == (scheme == .gpt ? "GUID_partition_scheme" : "FDisk_partition_scheme"))
+            #expect(entry?["Content"] as? String == "FDisk_partition_scheme")
+            // No EFI partition: Windows Setup would put the boot files of the new system there.
+            let partitions = try #require(entry?["Partitions"] as? [[String: Any]])
+            #expect(partitions.map { $0["Content"] as? String } == ["DOS_FAT_32"])
         }
     }
 }

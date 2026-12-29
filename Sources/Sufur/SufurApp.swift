@@ -226,12 +226,7 @@ struct ContentView: View {
         }
         HStack(alignment: .top, spacing: 16) {
             field(L("Bölüm düzeni", "Partition scheme")) {
-                if usesFAT32 {
-                    Picker(L("Bölüm düzeni", "Partition scheme"), selection: $model.options.scheme) {
-                        ForEach(WriteOptions.PartitionScheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .labelsHidden()
-                } else { box(fromImage) }
+                box(usesFAT32 ? "MBR" : fromImage)
             }
             field(L("Hedef sistem", "Target system")) { box(target) }
         }

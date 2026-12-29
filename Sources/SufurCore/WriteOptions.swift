@@ -3,13 +3,10 @@ import Foundation
 
 /// The user's choices for a FAT32 (Windows) drive.
 public struct WriteOptions: Equatable, Sendable {
-    public enum PartitionScheme: String, CaseIterable, Sendable { case gpt = "GPT", mbr = "MBR" }
-
     /// Skip Windows 11's TPM, Secure Boot and RAM checks.
     public var bypassRequirements = false
     /// Let the user create a local account in Windows Setup instead of requiring a Microsoft account.
     public var skipMicrosoftAccount = false
-    public var scheme = PartitionScheme.gpt
     public var volumeLabel = ""
     /// Read everything back and compare after writing.
     public var verify = true

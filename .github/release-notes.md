@@ -3,12 +3,16 @@
 
 Sufur ile Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESXi USB belleği hazırla. macOS 13 ve sonrası, Apple silicon ve Intel.
 
-### 1.0.1'deki yenilikler
+### 1.0.2'de düzelen önemli hata
 
-- **Daha çok Windows imajı.** `install.wim` veya `install.esd` dosyası 4 GB'tan büyük ve "solid" sıkıştırılmış imajlar artık yazılıyor. Sufur bunları USB'yi silmeden önce dönüştürür; Mac'te boş yer ve birkaç dakika gerekir.
-- **Yarım inmiş ISO'lar** artık bellek silinmeden önce fark ediliyor.
-- **Meşgul USB bellekler** hemen hata vermek yerine birkaç kez yeniden deneniyor.
-- Yazma bitmiş ama macOS belleği çıkaramamışsa Sufur artık başarısız demiyor, belleği senin çıkarmanı istiyor.
+**1.0.0 veya 1.0.1 ile Windows ya da Windows Server belleği hazırladıysan lütfen oku.** Bölüm düzeni GPT iken (varsayılan buydu) macOS belleğe gizli bir EFI bölümü ekliyor. Windows kurulumu yeni sistemin açılış dosyalarını bu bölüme yazabiliyordu. O zaman Windows yalnızca USB takılıyken açılıyor, bellek çıkarılınca bilgisayar "No bootable device" benzeri bir hata veriyor.
+
+- **Hazırladığın kurulum belleği:** kullanmadan önce 1.0.2 ile yeniden yaz.
+- **Kurduğun Windows USB olmadan açılıyorsa:** bir şey yapman gerekmez.
+- **Yalnızca USB takılıyken açılıyorsa:** belleği silme, açılış dosyaları onun içinde. Verilerini yedekle ve Windows'u 1.0.2 ile hazırlanmış bir bellekten yeniden kur.
+- Linux ve ESXi bellekleri ile MBR seçilerek hazırlanan bellekler etkilenmez.
+
+Sufur artık Windows belleklerini her zaman MBR ve tek bölümle hazırlıyor, bölüm düzeni seçeneği kalktı. Yeni düzenle Dell Vostro 3420'ye Windows 11 kuruldu ve Windows bellek çıkarıldıktan sonra açıldı. Başka bilgisayarlarda henüz denenmedi; bellekten açılmayan bir bilgisayar görürsen [bize yaz](https://github.com/askimcanyapagan/sufur/issues).
 
 **Yazma, seçilen USB belleği tamamen siler.**
 
@@ -30,12 +34,16 @@ Sufur ile Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESX
 
 Sufur makes bootable Windows, Windows Server, Linux and VMware ESXi USB drives on your Mac. For macOS 13 or later, Apple silicon and Intel.
 
-## What's new in 1.0.1
+## Important fix in 1.0.2
 
-- **More Windows images.** Images with a "solid" compressed `install.wim` or `install.esd` over 4 GB can now be written. Sufur converts them before erasing the drive, which needs free space on the Mac and a few minutes.
-- **Incomplete ISO downloads** are now caught before the drive is erased.
-- **Busy USB drives** are tried again a few times instead of failing at once.
-- When writing has finished but macOS cannot eject the drive, Sufur no longer reports a failure and asks you to eject it yourself.
+**Please read this if you made a Windows or Windows Server drive with 1.0.0 or 1.0.1.** With the GPT partition scheme, which was the default, macOS adds a hidden EFI partition to the drive. Windows Setup could put the boot files of the new system there. Windows then starts only while the USB drive is plugged in, and without it the computer reports something like "No bootable device".
+
+- **An installation drive you made:** write it again with 1.0.2 before using it.
+- **Windows you installed starts without the USB drive:** nothing to do.
+- **It starts only with the USB drive plugged in:** do not erase the drive, because it holds the boot files. Back up your data and reinstall Windows from a drive made with 1.0.2.
+- Linux and ESXi drives, and drives made with MBR selected, are not affected.
+
+Sufur now always makes Windows drives with MBR and a single partition, and the partition scheme choice is gone. With the new layout, Windows 11 was installed on a Dell Vostro 3420 and started after the drive was removed. It has not been tried on other computers yet; if one does not start from the drive, [tell us](https://github.com/askimcanyapagan/sufur/issues).
 
 **Writing erases the selected USB drive completely.**
 

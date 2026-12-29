@@ -107,7 +107,6 @@ private let esxiFiles = ["BOOT.CFG", "MBOOT.C32", "ISOLINUX.BIN", "ISOLINUX.CFG"
         #expect(info.method == .fat32(splitInstallImage: false))
         try withVirtualDisk { disk in
             var options = WriteOptions()
-            options.scheme = .mbr
             options.volumeLabel = info.label
             try WindowsWriter.write(image: iso, disk: disk, diskSize: 3 << 30, options: options,
                                     splitter: nil, progress: { _, _, _ in }) {}

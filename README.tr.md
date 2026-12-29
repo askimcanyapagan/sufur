@@ -43,7 +43,8 @@ Windows, Windows Server ve ESXi bellekleri yalnızca UEFI ile açılır; eski BI
 <details>
 <summary>Deneme ayrıntıları</summary>
 
-- Dell Vostro 3420 bellekten açıldı ve Windows kuruldu (Intel VMD kapalı).
+- Dell Vostro 3420: Sufur 1.0.2 ile hazırlanan bellekten Windows 11 kuruldu ve USB olmadan açılıyor. Intel VMD açıktı, bu yüzden kurulumda Intel RST sürücüsünü yüklemek gerekti.
+- Windows Server denemesi GPT kullanan önceki bir sürümle yapıldı; Windows bellekleri artık MBR kullanıyor.
 - TPM / Secure Boot seçeneği: ikisi de olmayan sanal bilgisayarda Windows 11 26H2 kurulumu seçenek kapalıyken durdu, açıkken lisans ekranına geçti. RAM kontrolü ayrıca denenmedi.
 - Microsoft hesabı seçeneği: Windows 11 Home 26H2 internetsiz bir sanal bilgisayara baştan sona kuruldu, yerel hesapla masaüstü açıldı.
 
