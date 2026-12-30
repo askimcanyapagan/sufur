@@ -24,13 +24,56 @@ enum WIMInfo {
         let size = number(72, 7), offset = number(80, 8)
         guard size > 0, size < 16 << 20, (try? handle.seek(toOffset: offset)) != nil,
               let data = try? handle.read(upToCount: Int(size)), data.count == Int(size),
-              let text = String(data: data, encoding: .utf16), let xml = try? XMLDocument(xmlString: text)
+              let text = String(data: data, encoding: .utf16)
         else { return nil }
-        func values(_ path: String) -> [String] {
-            ((try? xml.nodes(forXPath: path)) ?? []).compactMap(\.stringValue)
+        return EditionList.parse(text)
+    }
+}
+
+/// Reads the edition list. The image is untrusted, and a document type could make the parser read
+/// other files or use up the memory, so a list that has one is refused. Windows never writes one.
+private final class EditionList: NSObject, XMLParserDelegate {
+    private static let maximumDepth = 32, maximumEditions = 200, maximumLength = 500
+
+    private var path: [String] = []
+    private var text = ""
+    private var names: [String] = [], types: [String] = []
+
+    static func parse(_ xml: String) -> WIMInfo.Contents? {
+        var xml = xml[...]
+        // The text is passed on as UTF-8, so a declaration that names another encoding has to go.
+        if let start = xml.firstIndex(where: { !$0.isWhitespace }), xml[start...].hasPrefix("<?xml") {
+            guard let end = xml.range(of: "?>") else { return nil }
+            xml = xml[end.upperBound...]
         }
-        let types = values("/WIM/IMAGE/WINDOWS/INSTALLATIONTYPE")
-        return Contents(names: values("/WIM/IMAGE/NAME"),
-                        isServer: !types.isEmpty && types.allSatisfy { $0.hasPrefix("Server") })
+        guard !xml.contains("<!DOCTYPE") else { return nil }
+        let list = EditionList(), parser = XMLParser(data: Data(xml.utf8))
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = list
+        guard parser.parse() else { return nil }
+        return WIMInfo.Contents(names: list.names,
+                                isServer: !list.types.isEmpty && list.types.allSatisfy { $0.hasPrefix("Server") })
+    }
+
+    func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
+                qualifiedName: String?, attributes: [String: String]) {
+        path.append(name)
+        text = ""
+        if path.count > Self.maximumDepth { parser.abortParsing() }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if text.count < Self.maximumLength { text += string.prefix(Self.maximumLength) }
+    }
+
+    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+        switch path {
+        case ["WIM", "IMAGE", "NAME"]: names.append(text)
+        case ["WIM", "IMAGE", "WINDOWS", "INSTALLATIONTYPE"]: types.append(text)
+        default: break
+        }
+        path.removeLast()
+        text = ""
+        if names.count > Self.maximumEditions { parser.abortParsing() }
     }
 }

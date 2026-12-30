@@ -28,8 +28,8 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>CFBundleIdentifier</key><string>io.github.sufur.Sufur</string>
 <key>CFBundleName</key><string>Sufur</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.1.0</string>
-<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleShortVersionString</key><string>1.1.1</string>
+<key>CFBundleVersion</key><string>10</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string></array>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
@@ -37,7 +37,8 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-codesign --force --sign - "$app/Contents/MacOS/wimlib-imagex"
-codesign --force --sign - "$app"
+# The hardened runtime keeps other programs from loading their code into Sufur.
+codesign --force --options runtime --sign - "$app/Contents/MacOS/wimlib-imagex"
+codesign --force --options runtime --sign - "$app"
 codesign --verify --deep --strict "$app"
 echo "$app"

@@ -141,16 +141,59 @@ private let esxiFiles = ["BOOT.CFG", "MBOOT.C32", "ISOLINUX.BIN", "ISOLINUX.CFG"
 func recognisesWindowsServer(first: String, second: String, server: Bool) throws {
     let xml = "<WIM><IMAGE INDEX=\"1\"><NAME>One</NAME><WINDOWS><INSTALLATIONTYPE>\(first)</INSTALLATIONTYPE></WINDOWS></IMAGE>"
         + "<IMAGE INDEX=\"2\"><NAME>Two</NAME><WINDOWS><INSTALLATIONTYPE>\(second)</INSTALLATIONTYPE></WINDOWS></IMAGE></WIM>"
-    let body = Data([0xFF, 0xFE]) + xml.data(using: .utf16LittleEndian)!
-    var wim = Data("MSWIM\0\0\0".utf8) + Data(count: 200)
-    for i in 0..<7 { wim[72 + i] = UInt8(body.count >> (8 * i) & 255) }
-    wim[80] = 208
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("sufur-\(UUID().uuidString).wim")
+    let url = try wimFile(xml)
     defer { try? FileManager.default.removeItem(at: url) }
-    try (wim + body).write(to: url)
     let contents = try #require(WIMInfo.read(url))
     #expect(contents.names == ["One", "Two"])
     #expect(contents.isServer == server)
     try Data(repeating: 0xFF, count: 300).write(to: url)
     #expect(WIMInfo.read(url) == nil)
+}
+
+/// A Windows image that holds nothing but its edition list.
+private func wimFile(_ xml: String) throws -> URL {
+    let body = Data([0xFF, 0xFE]) + xml.data(using: .utf16LittleEndian)!
+    var wim = Data("MSWIM\0\0\0".utf8) + Data(count: 200)
+    for i in 0..<7 { wim[72 + i] = UInt8(body.count >> (8 * i) & 255) }
+    wim[80] = 208
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("sufur-\(UUID().uuidString).wim")
+    try (wim + body).write(to: url)
+    return url
+}
+
+@Test func editionListCannotReadFilesFromTheMac() throws {
+    let secret = FileManager.default.temporaryDirectory.appendingPathComponent("sufur-\(UUID().uuidString).txt")
+    defer { try? FileManager.default.removeItem(at: secret) }
+    try Data("SECRET".utf8).write(to: secret)
+    let list = "<!DOCTYPE WIM [<!ENTITY x SYSTEM \"\(secret.absoluteString)\">]><WIM><IMAGE><NAME>A&x;</NAME></IMAGE></WIM>"
+    // UTF-7 would hide the document type from a search for it.
+    let hidden = "<?xml version=\"1.0\" encoding=\"UTF-7\"?>" + list.replacingOccurrences(of: "<!", with: "+ADwAIQ-")
+    for xml in [list, "<?xml version=\"1.0\"?>" + list, hidden] {
+        let url = try wimFile(xml)
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(WIMInfo.read(url) == nil)
+    }
+}
+
+@Test func editionListCannotExhaustMemory() throws {
+    var xml = "<!DOCTYPE WIM [<!ENTITY a0 \"aaaaaaaaaa\">"
+    for i in 1...6 { xml += "<!ENTITY a\(i) \"\(String(repeating: "&a\(i - 1);", count: 10))\">" }
+    let url = try wimFile(xml + "]><WIM><IMAGE><NAME>&a6;</NAME></IMAGE></WIM>")
+    defer { try? FileManager.default.removeItem(at: url) }
+    #expect(WIMInfo.read(url) == nil)
+}
+
+@Test func editionListCannotCrashWithDeepNesting() throws {
+    let url = try wimFile(String(repeating: "<A>", count: 200_000) + String(repeating: "</A>", count: 200_000))
+    defer { try? FileManager.default.removeItem(at: url) }
+    #expect(WIMInfo.read(url) == nil)
+}
+
+@Test func editionListKeepsSpecialCharacters() throws {
+    let url = try wimFile("<?xml version=\"1.0\" encoding=\"UTF-16\"?><WIM><NAME>not an edition</NAME><IMAGE><NAME>Ev &amp; Iş</NAME>"
+        + "<WINDOWS><NAME>nor this</NAME></WINDOWS></IMAGE></WIM>")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let contents = try #require(WIMInfo.read(url))
+    #expect(contents.names == ["Ev & Iş"])
+    #expect(!contents.isServer)
 }

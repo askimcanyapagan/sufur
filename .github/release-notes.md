@@ -3,13 +3,16 @@
 
 Sufur ile Mac'inde önyüklenebilir Windows, Windows Server, Linux ve VMware ESXi USB belleği hazırla. macOS 13 ve sonrası, Apple silicon ve Intel.
 
-### 1.1.0'daki yenilikler
+### 1.1.1'deki yenilikler
 
-- **GPT geri döndü, bu kez güvenli.** Windows belleklerinde MBR ve GPT arasında seçim yapabilirsin. Sufur, macOS'un GPT belleklere eklediği gizli EFI bölümünü artık siliyor.
-- **Legacy BIOS.** Windows ve Windows Server bellekleri istersen UEFI'si olmayan bilgisayarlarda da açılır. "Hedef sistem"den **Legacy BIOS veya UEFI**'yi seç. Bu seçenek MBR kullanır ve Mac parolanı ister.
-- Emin değilsen hazır gelen ayarları değiştirme: MBR ve UEFI.
+Bu bir güvenlik güncellemesi, herkese öneririz.
 
-Denenenler: MBR ve GPT belleklerle Dell Vostro 3420'ye Windows 11 kuruldu, Windows bellek çıkarıldıktan sonra açıldı. **Legacy BIOS açılışı yalnızca sanal bilgisayarda, kurulum ekranına kadar denendi**; gerçek bir bilgisayarda denersen [nasıl gittiğini yaz](https://github.com/askimcanyapagan/sufur/issues).
+- **Kötü niyetli Windows imajları.** Özel hazırlanmış bir imaj Sufur'u çökertebiliyor, belleği doldurabiliyor ya da Mac'indeki bir dosyayı okutabiliyordu. Artık böyle bir sürüm listesi reddediliyor.
+- **Mac'teki diğer programlara karşı koruma.** macOS'un "hardened runtime" koruması açıldı. Başka bir program artık Sufur'un içine kolayca kod sokamaz.
+
+Bu açıkları kendi güvenlik incelememizde bulduk; kötüye kullanıldığına dair bir bilgimiz yok. Hazırladığın bellekleri yeniden yazman gerekmez. ISO dosyalarını yine de yalnızca resmî kaynaklardan indir.
+
+GPT ve Legacy BIOS seçenekleri [1.1.0](https://github.com/askimcanyapagan/sufur/releases/tag/v1.1.0) ile geldi. Legacy BIOS açılışı yalnızca sanal bilgisayarda denendi. 1.1.1'in kendisi otomatik testlerle ve sanal bir diske yazılarak denendi, gerçek bir USB bellekle henüz denenmedi.
 
 ### 1.0.0 veya 1.0.1 ile Windows belleği hazırladıysan
 
@@ -39,13 +42,16 @@ Bu sürümlerde GPT bellekle kurulan Windows'un açılış dosyaları bellekteki
 
 Sufur makes bootable Windows, Windows Server, Linux and VMware ESXi USB drives on your Mac. For macOS 13 or later, Apple silicon and Intel.
 
-## What's new in 1.1.0
+## What's new in 1.1.1
 
-- **GPT is back, safely this time.** Choose between MBR and GPT for Windows drives. Sufur now removes the hidden EFI partition that macOS adds to GPT drives.
-- **Legacy BIOS.** Windows and Windows Server drives can also start on computers without UEFI. Set "Target system" to **Legacy BIOS or UEFI**. This uses MBR and asks for your Mac password.
-- If unsure, keep the defaults: MBR and UEFI.
+This is a security update, recommended for everyone.
 
-What was tested: Windows 11 was installed on a Dell Vostro 3420 from an MBR and from a GPT drive, and started after the drive was removed. **Legacy BIOS boot was tested only in a virtual machine, up to the setup screen**; if you try it on a real computer, [tell us how it went](https://github.com/askimcanyapagan/sufur/issues).
+- **Malicious Windows images.** A specially made image could crash Sufur, fill the memory or make it read a file on your Mac. Such an edition list is now refused.
+- **Protection from other programs on the Mac.** The macOS hardened runtime is now on, so another program can no longer easily load its code into Sufur.
+
+We found these in our own security review and know of no misuse. Drives you already made do not need to be written again. Still, download ISO files only from official sources.
+
+GPT and legacy BIOS came with [1.1.0](https://github.com/askimcanyapagan/sufur/releases/tag/v1.1.0). Legacy BIOS boot was tested only in a virtual machine. 1.1.1 itself was tested with the automatic tests and by writing to a virtual disk, not yet with a real USB drive.
 
 ## If you made a Windows drive with 1.0.0 or 1.0.1
 
