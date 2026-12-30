@@ -8,15 +8,19 @@ on:
         type: boolean
         default: false
 
+# Building and testing can only read the repository; only the release job may write.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned to a commit, because a version tag can be moved to other code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Build app
         run: scripts/build-app.sh
       - name: Test
@@ -34,7 +38,7 @@ jobs:
           cp Sufur-*.dmg Sufur.dmg
           shasum -a 256 Sufur-*.dmg Sufur.dmg "wimlib-$version.tar.gz" > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Sufur
           path: |
@@ -43,12 +47,29 @@ jobs:
             build/wimlib-*.tar.gz
             build/SHA256SUMS.txt
           if-no-files-found: error
+
+  release:
+    if: inputs.release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Sufur
+          path: build
       - name: Release
-        if: inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Sufur.app/Contents/Info.plist)"
+          (cd build && sha256sum -c SHA256SUMS.txt)
+          version="$(basename build/Sufur-*.dmg .dmg)"
+          version="${version#Sufur-}"
           gh release create "v$version" --target "$GITHUB_SHA" \
             --title "Sufur $version" --notes-file .github/release-notes.md \
             build/Sufur-*.dmg build/Sufur.dmg build/wimlib-*.tar.gz build/SHA256SUMS.txt
